@@ -49,26 +49,32 @@ def main() -> None:
     """主函数：演示解析和生成小米NFC数据的多种方式"""
     # 1. 解析预定义的 BYTES_DATA，得到 MiConnectData 对象
     mi_connect_data = MiConnectData.parse(BYTES_DATA)
-    print(mi_connect_data)  # 打印解析出的完整数据
+    # 打印解析出的 MiConnectData 对象（仅用于查看结构，不可直接烧录）
+    print(mi_connect_data)
 
     # 2. 从解析出的数据中获取 NFC 协议类型（例如 Handoff、V1NfcProtocol 等）
     nfc_protocol = mi_connect_data.get_nfc_protocol()
-    print(nfc_protocol)  # 打印协议类型
+    # 打印协议类型（仅用于了解协议，不可直接烧录）
+    print(nfc_protocol)
 
     # 3. 将 MiConnectData 转换为 XiaomiNfcPayload 对象
     #    这是协议数据单元，包含协议类型和应用数据
     nfc_payload = mi_connect_data.to_xiaomi_nfc_payload(nfc_protocol)
-    print(nfc_payload)  # 打印负载信息
+    # 打印负载信息（仅用于查看，不可直接烧录）
+    print(nfc_payload)
 
     # 4. 打印手动创建的 NEW_DATA 对象本身
+    # 打印 NfcTagAppData 对象（仅用于查看结构，不可直接烧录）
     print(NEW_DATA)
 
     # 5. 将 NEW_DATA 编码为十六进制字符串并打印
     #    这是纯应用数据的编码，不包含外层协议头
+    # 注意：此数据缺少小米协议头和NDEF封装，不能直接写入NFC标签
     print(NEW_DATA.encode().hex())
 
     # 6. 将 NEW_DATA 封装成完整的 MiConnectData 并输出十六进制
     #    通过 XiaomiNfcPayload 包裹，协议类型使用 V1NfcProtocol
+    # 此数据已包含完整的小米协议结构，可直接写入NFC标签
     print(
         MiConnectData.from_nfc_payload(
             XiaomiNfcPayload(
@@ -83,6 +89,7 @@ def main() -> None:
 
     # 7. 使用 xiaomi.new_handoff_screen_mirror 生成一碰传屏幕镜像数据（启用 Lyra）
     #    设备类型为 PC，蓝牙MAC设为全0（示例），enable_lyra=True 启用增强连接
+    # 此数据是完整的一碰传 NFC 消息（启用 Lyra），可直接写入标签
     print(MiConnectData.from_nfc_payload(
         xiaomi.new_handoff_screen_mirror(
             device_type=handoff.DeviceType.PC,
@@ -92,6 +99,7 @@ def main() -> None:
     ).to_bytes().hex())
 
     # 8. 同上，但禁用 Lyra 协议，使用基础连接
+    # 此数据是完整的一碰传 NFC 消息（禁用 Lyra），可直接写入标签
     print(MiConnectData.from_nfc_payload(
         xiaomi.new_handoff_screen_mirror(
             device_type=handoff.DeviceType.PC,
