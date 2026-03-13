@@ -47,25 +47,36 @@ NEW_DATA = tag.NfcTagAppData(
 
 def main() -> None:
     """主函数：演示解析和生成小米NFC数据的多种方式"""
-    # 打印：解析 BYTES_DATA 得到的 MiConnectData 对象（仅用于查看结构，不可直接烧录）
+    # 打印说明：解析 BYTES_DATA 得到的 MiConnectData 对象（仅用于查看结构，不可直接烧录）
+    print("解析 BYTES_DATA 得到的 MiConnectData 对象（仅用于查看结构，不可直接烧录）")
     mi_connect_data = MiConnectData.parse(BYTES_DATA)
     print(mi_connect_data)
+    print()
 
-    # 打印：从解析数据中获取的 NFC 协议类型（仅用于了解协议，不可直接烧录）
+    # 打印说明：从解析数据中获取的 NFC 协议类型（仅用于了解协议，不可直接烧录）
+    print("从解析数据中获取的 NFC 协议类型（仅用于了解协议，不可直接烧录）")
     nfc_protocol = mi_connect_data.get_nfc_protocol()
     print(nfc_protocol)
+    print()
 
-    # 打印：转换得到的 XiaomiNfcPayload 对象（仅用于查看，不可直接烧录）
+    # 打印说明：转换得到的 XiaomiNfcPayload 对象（仅用于查看，不可直接烧录）
+    print("转换得到的 XiaomiNfcPayload 对象（仅用于查看，不可直接烧录）")
     nfc_payload = mi_connect_data.to_xiaomi_nfc_payload(nfc_protocol)
     print(nfc_payload)
+    print()
 
-    # 打印：手动创建的 NEW_DATA 对象本身（仅用于查看结构，不可直接烧录）
+    # 打印说明：手动创建的 NEW_DATA 对象本身（仅用于查看结构，不可直接烧录）
+    print("手动创建的 NEW_DATA 对象本身（仅用于查看结构，不可直接烧录）")
     print(NEW_DATA)
+    print()
 
-    # 打印：NEW_DATA 编码后的纯应用数据十六进制（缺少协议头，不可直接烧录）
+    # 打印说明：NEW_DATA 编码后的纯应用数据十六进制（缺少协议头，不可直接烧录）
+    print("NEW_DATA 编码后的纯应用数据十六进制（缺少协议头，不可直接烧录）")
     print(NEW_DATA.encode().hex())
+    print()
 
-    # 打印：将 NEW_DATA 封装为完整 MiConnectData 后的十六进制（包含协议头，可直接烧录）
+    # 打印说明：将 NEW_DATA 封装为完整 MiConnectData 后的十六进制（包含协议头，可直接烧录）
+    print("将 NEW_DATA 封装为完整 MiConnectData 后的十六进制（包含协议头，可直接烧录）")
     print(
         MiConnectData.from_nfc_payload(
             XiaomiNfcPayload(
@@ -77,8 +88,10 @@ def main() -> None:
             )
         ).to_bytes().hex()
     )
+    print()
 
-    # 打印：使用 xiaomi.new_handoff_screen_mirror 生成的一碰传数据（启用 Lyra，完整可烧录）
+    # 打印说明：使用 xiaomi.new_handoff_screen_mirror 生成的一碰传数据（启用 Lyra，完整可烧录）
+    print("使用 xiaomi.new_handoff_screen_mirror 生成的一碰传数据（启用 Lyra，完整可烧录）")
     print(MiConnectData.from_nfc_payload(
         xiaomi.new_handoff_screen_mirror(
             device_type=handoff.DeviceType.PC,
@@ -86,8 +99,10 @@ def main() -> None:
             enable_lyra=True
         )[1]
     ).to_bytes().hex())
+    print()
 
-    # 打印：使用 xiaomi.new_handoff_screen_mirror 生成的一碰传数据（禁用 Lyra，完整可烧录）
+    # 打印说明：使用 xiaomi.new_handoff_screen_mirror 生成的一碰传数据（禁用 Lyra，完整可烧录）
+    print("使用 xiaomi.new_handoff_screen_mirror 生成的一碰传数据（禁用 Lyra，完整可烧录）")
     print(MiConnectData.from_nfc_payload(
         xiaomi.new_handoff_screen_mirror(
             device_type=handoff.DeviceType.PC,
@@ -95,7 +110,7 @@ def main() -> None:
             enable_lyra=False
         )[1]
     ).to_bytes().hex())
-
+    print()
 
 if __name__ == "__main__":
     main()
