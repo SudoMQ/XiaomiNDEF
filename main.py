@@ -1,116 +1,106 @@
-# 导入 xiaomi_ndef 库中的所有内容
-# 这是一个用于处理小米设备 NFC 标签数据的库
+import tkinter as tk
+from tkinter import ttk, messagebox
+
+# 导入小米NDEF处理库
 from xiaomi_ndef import *
-# 显式导入 xiaomi 和 handoff 模块，方便调用其中的函数和类型
 from xiaomi_ndef import xiaomi, handoff
 
-# 定义一段从 NFC 标签中读取的原始二进制数据（十六进制表示）
-# 这段数据代表一个完整的小米互联 NFC 消息，用于后续解析示例
-BYTES_DATA = bytes.fromhex(
-    "0a4b0801100d2201032a094d492d4e4643544147380f4a3127" +
-    "1700000003000e5441475f444953434f564552454465064d49" +
-    "52524f52011130303a30303a30303a30303a30303a30306a02" +
-    "fa7f"
+
+def generate_handoff_data(mac: str, enable_lyra: bool, device_type_enum) -> str:
+    """
+    调用库函数生成一碰传数据，并返回十六进制字符串
+    """
+    try:
+        # new_handoff_screen_mirror 返回元组，第二个元素是 XiaomiNfcPayload
+        payload = xiaomi.new_handoff_screen_mirror(
+            device_type=device_type_enum,
+            bluetooth_mac=mac,
+            enable_lyra=enable_lyra
+        )[1]
+        mi_data = MiConnectData.from_nfc_payload(payload)
+        return mi_data.to_bytes().hex()
+    except Exception as e:
+        messagebox.showerror("错误", f"生成失败: {e}")
+        return None
+
+
+def on_generate():
+    """生成按钮的回调函数"""
+    mac = mac_entry.get().strip()
+    # 简单的MAC地址格式校验（可根据需要加强）
+    if not mac or len(mac.split(':')) != 6:
+        messagebox.showwarning("警告", "MAC地址格式应为 00:00:00:00:00:00")
+        return
+
+    enable_lyra = lyra_var.get()
+    device_type_name = device_type_combo.get()
+    if not device_type_name:
+        messagebox.showwarning("警告", "请选择设备类型")
+        return
+
+    device_type_enum = device_type_map[device_type_name]
+    hex_str = generate_handoff_data(mac, enable_lyra, device_type_enum)
+    if hex_str:
+        result_text.delete(1.0, tk.END)
+        result_text.insert(tk.END, hex_str)
+
+
+def copy_to_clipboard():
+    """复制按钮的回调函数"""
+    hex_str = result_text.get(1.0, tk.END).strip()
+    if hex_str:
+        root.clipboard_clear()
+        root.clipboard_append(hex_str)
+        messagebox.showinfo("成功", "已复制到剪贴板")
+
+
+# ==================== 构建设备类型映射 ====================
+# 从 handoff.DeviceType 枚举中获取所有成员，供下拉列表使用
+device_type_map = {member.name: member for member in handoff.DeviceType}
+device_type_names = list(device_type_map.keys())
+
+# ==================== 创建主窗口 ====================
+root = tk.Tk()
+root.title("小米一碰传数据生成器")
+root.resizable(False, False)
+
+frame = ttk.Frame(root, padding=10)
+frame.grid(row=0, column=0, sticky=(tk.W, tk.E, tk.N, tk.S))
+
+# 1. 蓝牙MAC地址输入
+ttk.Label(frame, text="蓝牙MAC地址:").grid(row=0, column=0, sticky=tk.W, pady=5)
+mac_entry = ttk.Entry(frame, width=20)
+mac_entry.grid(row=0, column=1, sticky=(tk.W, tk.E), pady=5)
+mac_entry.insert(0, "00:00:00:00:00:00")  # 默认值
+
+# 2. 是否启用Lyra
+lyra_var = tk.BooleanVar(value=True)  # 默认勾选
+ttk.Checkbutton(frame, text="启用Lyra", variable=lyra_var).grid(
+    row=1, column=0, columnspan=2, sticky=tk.W, pady=5
 )
 
-# 手动创建一个新的 NfcTagAppData 对象
-# 这是小米 NFC 标签中的应用数据部分，包含设备记录和动作记录
-NEW_DATA = tag.NfcTagAppData(
-    major_version=1,          # 主版本号
-    minor_version=0,          # 次版本号
-    write_time=0000000000,    # 写入时间戳（这里用0表示未设置）
-    flags=0,                  # 标志位
-    records=(                  # 记录元组，包含两条记录
-        # 第一条：设备记录，描述一个小米音箱设备
-        tag.NfcTagDeviceRecord(
-            device_type=tag.DeviceType.MI_SOUND_BOX,  # 设备类型：小米音箱
-            flags=0,                                   # 设备标志
-            device_number=0,                           # 设备编号
-            # 设备的属性映射：这里设置蓝牙MAC地址为 00:00:00:00:00:01
-            attributes_map=tag.NfcTagDeviceRecord.new_attributes_map(
-                [
-                    tag.DeviceAttribute.BLUETOOTH_MAC_ADDRESS.new_pair(b"\x00\x00\x00\x00\x00\x01")
-                ]
-            )
-        ),
-        # 第二条：动作记录，定义触碰标签后自动执行的操作
-        tag.NfcTagActionRecord(
-            action=tag.Action.AUTO,            # 自动执行动作
-            condition=tag.Condition.AUTO,      # 自动触发条件
-            device_number=0,                    # 关联的设备编号（对应上面的设备记录）
-            flags=0,                             # 动作标志
-            condition_parameters=None,           # 条件参数（无）
-        )
-    )
-)
+# 3. 设备类型下拉框
+ttk.Label(frame, text="设备类型:").grid(row=2, column=0, sticky=tk.W, pady=5)
+device_type_combo = ttk.Combobox(frame, values=device_type_names, state="readonly")
+device_type_combo.grid(row=2, column=1, sticky=(tk.W, tk.E), pady=5)
+device_type_combo.set(device_type_names[2])  # 默认选中第一个（通常是PC）
 
+# 4. 生成按钮
+generate_btn = ttk.Button(frame, text="生成数据", command=on_generate)
+generate_btn.grid(row=3, column=0, columnspan=2, pady=10)
 
-def main() -> None:
-    """主函数：演示解析和生成小米NFC数据的多种方式"""
-    # 打印说明：解析 BYTES_DATA 得到的 MiConnectData 对象（仅用于查看结构，不可直接烧录）
-    print("解析 BYTES_DATA 得到的 MiConnectData 对象（仅用于查看结构，不可直接烧录）")
-    mi_connect_data = MiConnectData.parse(BYTES_DATA)
-    print(mi_connect_data)
-    print()
+# 5. 结果显示文本框
+ttk.Label(frame, text="十六进制数据:").grid(row=4, column=0, sticky=tk.W, pady=5)
+result_text = tk.Text(frame, height=5, width=50, wrap=tk.WORD)
+result_text.grid(row=5, column=0, columnspan=2, pady=5)
 
-    # 打印说明：从解析数据中获取的 NFC 协议类型（仅用于了解协议，不可直接烧录）
-    print("从解析数据中获取的 NFC 协议类型（仅用于了解协议，不可直接烧录）")
-    nfc_protocol = mi_connect_data.get_nfc_protocol()
-    print(nfc_protocol)
-    print()
+# 6. 复制按钮
+copy_btn = ttk.Button(frame, text="复制到剪贴板", command=copy_to_clipboard)
+copy_btn.grid(row=6, column=0, columnspan=2, pady=5)
 
-    # 打印说明：转换得到的 XiaomiNfcPayload 对象（仅用于查看，不可直接烧录）
-    print("转换得到的 XiaomiNfcPayload 对象（仅用于查看，不可直接烧录）")
-    nfc_payload = mi_connect_data.to_xiaomi_nfc_payload(nfc_protocol)
-    print(nfc_payload)
-    print()
+# 让第二列（输入区域）可拉伸
+frame.columnconfigure(1, weight=1)
 
-    # 打印说明：手动创建的 NEW_DATA 对象本身（仅用于查看结构，不可直接烧录）
-    print("手动创建的 NEW_DATA 对象本身（仅用于查看结构，不可直接烧录）")
-    print(NEW_DATA)
-    print()
-
-    # 打印说明：NEW_DATA 编码后的纯应用数据十六进制（缺少协议头，不可直接烧录）
-    print("NEW_DATA 编码后的纯应用数据十六进制（缺少协议头，不可直接烧录）")
-    print(NEW_DATA.encode().hex())
-    print()
-
-    # 打印说明：将 NEW_DATA 封装为完整 MiConnectData 后的十六进制（包含协议头，可直接烧录）
-    print("将 NEW_DATA 封装为完整 MiConnectData 后的十六进制（包含协议头，可直接烧录）")
-    print(
-        MiConnectData.from_nfc_payload(
-            XiaomiNfcPayload(
-                major_version=1,
-                minor_version=0,
-                id_hash=None,
-                protocol=V1NfcProtocol,
-                appData=NEW_DATA
-            )
-        ).to_bytes().hex()
-    )
-    print()
-
-    # 打印说明：使用 xiaomi.new_handoff_screen_mirror 生成的一碰传数据（启用 Lyra，完整可烧录）
-    print("使用 xiaomi.new_handoff_screen_mirror 生成的一碰传数据（启用 Lyra，完整可烧录）")
-    print(MiConnectData.from_nfc_payload(
-        xiaomi.new_handoff_screen_mirror(
-            device_type=handoff.DeviceType.PC,
-            bluetooth_mac="00:00:00:00:00:00",
-            enable_lyra=True
-        )[1]
-    ).to_bytes().hex())
-    print()
-
-    # 打印说明：使用 xiaomi.new_handoff_screen_mirror 生成的一碰传数据（禁用 Lyra，完整可烧录）
-    print("使用 xiaomi.new_handoff_screen_mirror 生成的一碰传数据（禁用 Lyra，完整可烧录）")
-    print(MiConnectData.from_nfc_payload(
-        xiaomi.new_handoff_screen_mirror(
-            device_type=handoff.DeviceType.PC,
-            bluetooth_mac="00:00:00:00:00:00",
-            enable_lyra=False
-        )[1]
-    ).to_bytes().hex())
-    print()
-
+# ==================== 启动GUI ====================
 if __name__ == "__main__":
-    main()
+    root.mainloop()
